@@ -314,12 +314,14 @@ body.w3d #tabs{display:none}
  const firebaseConfig={apiKey:"AIzaSyDBRX--16uxyXSLSanbQce2ENKYnQ6Jk5Q",authDomain:"mahh-bb.firebaseapp.com",projectId:"mahh-bb",messagingSenderId:"1002206244334",appId:"1:1002206244334:web:3e5e5f874bfb04479af2ff"};
  const gate=document.getElementById("auth-gate"),login=document.getElementById("auth-login"),space=document.getElementById("auth-space"),status=document.getElementById("auth-status"),message=document.getElementById("auth-message");
  const email=document.getElementById("auth-email"),send=document.getElementById("auth-send"),spaceCreate=document.getElementById("space-create"),spaceJoin=document.getElementById("space-join"),spaceInvite=document.getElementById("space-invite");
- let app,auth,db,activeSpace="",activeRole="",readyResolve;
+ let app,auth,db,persistenceReady,activeSpace="",activeRole="",readyResolve;
  const readyPromise=new Promise(resolve=>{readyResolve=resolve});
  const codeAlphabet="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
  const randomCode=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>codeAlphabet[n%codeAlphabet.length]).join("");
  const setStatus=text=>{status.textContent=text};
  const getMemberRole=(members,uid)=>members&&members.friend===uid?"friend":members&&members.you===uid?"you":"";
+ const profileRef=uid=>db.collection("profiles").doc(uid);
+ const hidePairingOptions=()=>{spaceCreate.hidden=true;spaceJoin.hidden=true;document.querySelector(".auth-tabs").hidden=true};
  const hideGate=()=>{gate.hidden=true;readyResolve()};
  const currentSpace=()=>db.collection("spaces").doc(activeSpace);
  const memberSpace=async(uid,spaceId)=>{
@@ -358,16 +360,28 @@ body.w3d #tabs{display:none}
   const value=email.value.trim();if(!value){setStatus("Enter the email address you want to use.");return}
   send.disabled=true;
   try{
+   await persistenceReady;
    if(auth.isSignInWithEmailLink(location.href)){const saved=localStorage.getItem("emailForSignIn");await auth.signInWithEmailLink(saved||value,location.href);localStorage.removeItem("emailForSignIn");history.replaceState(null,"",location.origin+location.pathname)}
    else{await auth.sendSignInLinkToEmail(value,{url:location.origin+location.pathname,handleCodeInApp:true});localStorage.setItem("emailForSignIn",value);setStatus("Sign-in link sent. Open it on this device to continue.")}
   }catch(e){setStatus("Sign-in failed: "+e.message)}finally{send.disabled=false}
  };
  document.getElementById("space-create-button").onclick=async()=>{
   const button=document.getElementById("space-create-button");button.disabled=true;
-  try{const uid=auth.currentUser.uid,role=document.getElementById("space-role").value,spaceId=randomCode(),ref=db.collection("spaces").doc(spaceId),invite=db.collection("invites").doc(spaceId),batch=db.batch();
-   batch.set(ref,{members:{[role]:uid},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-   batch.set(invite,{spaceId,createdBy:uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
-   await batch.commit();await activate(spaceId,role,true)
+  try{const uid=auth.currentUser.uid,role=document.getElementById("space-role").value,spaceId=randomCode(),ref=db.collection("spaces").doc(spaceId),invite=db.collection("invites").doc(spaceId),profile=profileRef(uid);let existing=null;
+   await db.runTransaction(async tx=>{
+    const savedProfile=await tx.get(profile);
+    if(savedProfile.exists){
+     const pairId=savedProfile.data().pairId;
+     if(!pairId)throw new Error("This account already has a profile and cannot create another space.");
+     const existingRef=db.collection("spaces").doc(pairId),existingSnap=await tx.get(existingRef),existingRole=existingSnap.exists?getMemberRole(existingSnap.data().members,uid):"";
+     if(!existingRole)throw new Error("Your existing space profile could not be verified.");
+     existing={id:pairId,role:existingRole};return
+    }
+    tx.set(ref,{members:{[role]:uid},createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    tx.set(invite,{spaceId,createdBy:uid,createdAt:firebase.firestore.FieldValue.serverTimestamp()});
+    tx.set(profile,{uid,pairId:spaceId,createdAt:firebase.firestore.FieldValue.serverTimestamp()})
+   });
+   if(existing)await activate(existing.id,existing.role,false);else await activate(spaceId,role,true)
   }catch(e){setStatus("Couldn’t create the space: "+e.message)}finally{button.disabled=false}
  };
  document.getElementById("space-join-button").onclick=async()=>{
@@ -375,25 +389,73 @@ body.w3d #tabs{display:none}
   try{
    if(!/^[A-HJ-NP-Z2-9]{16}$/.test(spaceId))throw new Error("Enter a valid 16-character invite code.");
    const invite=await db.collection("invites").doc(spaceId).get();if(!invite.exists||invite.data().spaceId!==spaceId)throw new Error("That invite code wasn’t found.");
-   const ref=db.collection("spaces").doc(spaceId),uid=auth.currentUser.uid;let role="";
-   await db.runTransaction(async tx=>{const snap=await tx.get(ref);if(!snap.exists)throw new Error("That space no longer exists.");const members=snap.data().members||{};if(getMemberRole(members,uid))throw new Error("You already belong to this space.");if(members.friend&&members.you)throw new Error("This space already has two members.");role=members.friend?"you":"friend";tx.update(ref,{members:Object.assign({},members,{[role]:uid})})});
-   await activate(spaceId,role,false)
+   const ref=db.collection("spaces").doc(spaceId),uid=auth.currentUser.uid,profile=profileRef(uid);let role="",existing=null;
+   await db.runTransaction(async tx=>{
+    const savedProfile=await tx.get(profile);
+    if(savedProfile.exists){
+     const pairId=savedProfile.data().pairId;
+     if(!pairId)throw new Error("This account already has a profile and cannot join another space.");
+     const existingRef=db.collection("spaces").doc(pairId),existingSnap=await tx.get(existingRef),existingRole=existingSnap.exists?getMemberRole(existingSnap.data().members,uid):"";
+     if(!existingRole)throw new Error("Your existing space profile could not be verified.");
+     existing={id:pairId,role:existingRole};return
+    }
+    const snap=await tx.get(ref);if(!snap.exists)throw new Error("That space no longer exists.");const members=snap.data().members||{};if(getMemberRole(members,uid))throw new Error("You already belong to this space.");if(members.friend&&members.you)throw new Error("This space already has two members.");role=members.friend?"you":"friend";tx.update(ref,{members:Object.assign({},members,{[role]:uid})});tx.set(profile,{uid,pairId:spaceId,createdAt:firebase.firestore.FieldValue.serverTimestamp()})
+   });
+   if(existing)await activate(existing.id,existing.role,false);else await activate(spaceId,role,false)
   }catch(e){setStatus("Couldn’t join the space: "+e.message)}finally{button.disabled=false}
  };
  document.getElementById("space-copy").onclick=async()=>{try{await navigator.clipboard.writeText(document.getElementById("space-invite-code").value);setStatus("Invite code copied.")}catch(e){document.getElementById("space-invite-code").select();setStatus("Copy the selected invite code to share it.")}};
  document.getElementById("space-open").onclick=()=>{setStatus("Connected as "+activeRole+". Your space is private to its two members.");hideGate()};
  document.getElementById("auth-signout").onclick=()=>auth.signOut().catch(e=>setStatus("Couldn’t sign out: "+e.message));
  auth=null;
- try{app=firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.firestore()}
+ try{app=firebase.initializeApp(firebaseConfig);auth=firebase.auth();db=firebase.firestore();persistenceReady=auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL)}
  catch(e){setStatus("Firebase couldn’t start: "+e.message);return}
  if(auth.isSignInWithEmailLink(location.href))message.textContent="Finish signing in with the email link. Enter the same email address if prompted.";
- auth.onAuthStateChanged(async user=>{
+ persistenceReady.then(()=>auth.onAuthStateChanged(async user=>{
   if(!user){login.hidden=false;space.hidden=true;gate.hidden=false;message.textContent="Sign in with your email to open your shared space.";return}
   login.hidden=true;space.hidden=false;message.textContent="Signed in as "+user.email+". Create a new space or join your friend’s space.";
-  try{const saved=localStorage.getItem("universe.space");if(saved){const found=await memberSpace(user.uid,saved);if(found){await activate(found.id,found.role,false);return}localStorage.removeItem("universe.space")}}
-  catch(e){setStatus("Couldn’t verify your saved space: "+e.message)}
-  gate.hidden=false;setMode("create")
- });
+  try{
+   const profile=profileRef(user.uid),savedProfile=await profile.get();
+   if(savedProfile.exists){
+    hidePairingOptions();
+    const pairId=savedProfile.data().pairId;
+    if(pairId){
+     const found=await memberSpace(user.uid,pairId);
+     if(found){await activate(found.id,found.role,false);return}
+     setStatus("Your existing space profile could not be verified. Sign out and contact support.")
+    }else{
+     document.getElementById("space-create-tab").hidden=true;
+     gate.hidden=false;setMode("join");setStatus("This account already has a profile. Join an existing space to continue.")
+    }
+    gate.hidden=false;return
+   }
+   const saved=localStorage.getItem("universe.space");
+   if(saved){
+    let profileExists=false,pairId="";
+    await db.runTransaction(async tx=>{
+     const latest=await tx.get(profile);
+     if(latest.exists){profileExists=true;pairId=latest.data().pairId||"";return}
+     const ref=db.collection("spaces").doc(saved),snap=await tx.get(ref);
+     if(!snap.exists)return;
+     const role=getMemberRole(snap.data().members,user.uid);
+     if(!role)return;
+     tx.set(profile,{uid:user.uid,pairId:saved,createdAt:firebase.firestore.FieldValue.serverTimestamp()});pairId=saved
+    });
+    if(pairId){
+     const found=await memberSpace(user.uid,pairId);
+     if(found){await activate(found.id,found.role,false);return}
+     if(profileExists){hidePairingOptions();setStatus("Your existing space profile could not be verified. Sign out and contact support.");gate.hidden=false;return}
+    }
+    localStorage.removeItem("universe.space")
+   }
+   if(profileExists){
+    document.getElementById("space-create-tab").hidden=true;
+    gate.hidden=false;setMode("join");setStatus("This account already has a profile. Join an existing space to continue.");return
+   }
+   document.getElementById("space-create-tab").hidden=false;
+   gate.hidden=false;setMode("create")
+  }catch(e){setStatus("Couldn’t verify your profile or space: "+e.message);gate.hidden=false}
+ })).catch(e=>{setStatus("Couldn’t enable sign-in persistence: "+e.message);login.hidden=false;space.hidden=true;gate.hidden=false});
  window.Cloud={readyPromise,room:()=>null};
 })();
 </script>
