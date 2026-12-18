@@ -301,8 +301,8 @@ body.w3d #tabs{display:none}
 <section id="v-card" class="page" hidden><h2 id="t-card">A card for you</h2><div class="table" id="table"><div class="wrap"><div class="bcard" id="bcard" tabindex="0" role="button" aria-expanded="false" aria-label="Birthday card. Press to open or close.">
  <div class="pg" id="pgR"></div><div class="cover"><div class="front" id="cvF"></div><div class="back" id="cvB"></div></div></div></div></div>
  <p class="hint" id="chint">Tap the card to open it.</p><div id="cardx"></div></section>
-<section id="v-island" class="world" hidden></section><section id="v-apartment" class="world" hidden></section><section id="v-drive" class="world" hidden></section><section id="v-kitty" class="page" hidden></section><section id="v-diary" class="page" hidden></section><section id="v-gallery" class="page" hidden></section><section id="v-board" class="page" hidden></section><section id="v-music" class="page" hidden></section><section id="v-todo" class="page" hidden></section><section id="v-daily" class="page" hidden></section><section id="v-final" class="page" hidden></section><section id="v-page" class="page" hidden></section><section id="v-silk" class="page" hidden></section></main>
-<nav id="tabs"><a href="#home">🏠<small>Home</small></a><a href="#kitty">💬<small>Chat</small></a><a href="#daily">📸<small>Instants</small></a><a href="#diary">📓<small>Diary</small></a><a href="#gallery">🖼️<small>Gallery</small></a><a href="#destinations">🧭<small>More</small></a></nav>
+<section id="v-island" class="world" hidden></section><section id="v-apartment" class="world" hidden></section><section id="v-drive" class="world" hidden></section><section id="v-kitty" class="page" hidden></section><section id="v-diary" class="page" hidden></section><section id="v-gallery" class="page" hidden></section><section id="v-board" class="page" hidden></section><section id="v-music" class="page" hidden></section><section id="v-todo" class="page" hidden></section><section id="v-daily" class="page" hidden></section><section id="v-clock" class="page" hidden></section><section id="v-calls" class="page" hidden></section><section id="v-final" class="page" hidden></section><section id="v-page" class="page" hidden></section><section id="v-silk" class="page" hidden></section></main>
+<nav id="tabs"><a href="#home">🏠<small>Home</small></a><a href="#kitty">💬<small>Chat</small></a><a href="#daily">📸<small>Instants</small></a><a href="#clock">🕒<small>Clock</small></a><a href="#diary">📓<small>Diary</small></a><a href="#gallery">🖼️<small>Gallery</small></a><a href="#destinations">🧭<small>More</small></a></nav>
 <div id="bar" hidden><button id="addm">Add memory</button><button id="addp">Add page</button><button id="stkbtn">Sticker</button><button id="songbtn">Song</button><button id="aibtn">AI tools</button><button id="exp">Export</button><button id="sv2" class="go">Save</button><span id="sv" role="status"></span></div>
 <dialog id="stk"></dialog><dialog id="aid"></dialog><dialog id="note"></dialog><dialog id="lb"></dialog><dialog id="wd"></dialog><div id="pill" hidden><button id="pp" aria-label="Play or pause the song">▶</button><span id="pt"></span><button id="px" hidden>Remove</button></div>
 <dialog id="dlg"><h2 id="d-who" style="font-size:1.8rem">Who’s playing?</h2><p id="d-save">Your progress saves automatically on this device.</p><div id="who"></div></dialog>
@@ -581,12 +581,12 @@ $("bcard").onkeydown=e=>{if(e.target.closest("[data-edit]"))return;if(e.key==="E
 const mus=CONFIG.music.src?new Audio(CONFIG.music.src):null;
 if(mus){mus.loop=true;$("music").hidden=false;$("music").onclick=()=>{const on=mus.paused;on?mus.play().catch(()=>{}):mus.pause();$("music").textContent=on?"music on":"music off";$("music").setAttribute("aria-pressed",on)}}
 /* ============ router ============ */
-const views=["home","destinations","memories","card","final","island","apartment","drive","kitty","diary","gallery","board","music","todo","silk","daily"];
+const views=["home","destinations","memories","card","final","island","apartment","drive","kitty","diary","gallery","board","music","todo","silk","daily","clock","calls"];
 const curView=()=>{const x=location.hash.slice(1);return x.startsWith("p-")?"page":views.includes(x)?x:"home"};
 let home=true,hi=0,fraf=0,fx=0,fy=0;
 function finTick(){const e=document.querySelector(".fin .sprite");if(!e||curView()!=="final"){fraf=0;return}fx+=(nx-fx)*.1;fy+=(ny-fy)*.1;e.style.transform="translate("+fx*20+"px,"+fy*-14+"px) rotate("+fx*6+"deg)";fraf=requestAnimationFrame(finTick)}
 function route(){const v=curView(),hv=location.hash.slice(1)||"home";
- ["home","destinations","memories","card","final","island","apartment","drive","kitty","diary","gallery","board","music","todo","silk","daily","page"].forEach(x=>$("v-"+x).hidden=x!==v);
+ ["home","destinations","memories","card","final","island","apartment","drive","kitty","diary","gallery","board","music","todo","silk","daily","clock","calls","page"].forEach(x=>$("v-"+x).hidden=x!==v);
  document.querySelectorAll("nav a:not(.brand)").forEach(a=>a.getAttribute("href")==="#"+(v==="home"?"home":hv)?a.setAttribute("aria-current","page"):a.removeAttribute("aria-current"));
  if(v==="page")renderPage(hv.slice(2));worldRoute(v);driveRoute(v);sharedRoute(v);document.body.classList.toggle("w3d",["island","apartment","drive"].includes(v));renderStickers();renderSong();$("px").hidden=!editing;
  if(v!=="home")Save.touch(hv);if(v==="destinations")renderSave();
@@ -1439,16 +1439,16 @@ window.delBtn=(S,r)=>{const d=h("button","del","Delete");let armed=0;d.onclick=a
 const pick=(cb,cam)=>{const f=h("input");f.type="file";f.accept="image/*";if(cam)f.capture="environment";f.onchange=async()=>f.files[0]&&cb(await img200(f.files[0],800,180000));f.click()};
 const when=t=>new Date(t).toLocaleString([],{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
 vKitty=async sec=>{const S=await store("kitty",250);if(!live(sec,"kitty"))return;
- const log=h("div","log"),bar=h("div","bar2"),i=h("input","aiin"),p=h("button","hb","📷"),b=h("button","cta","Send"),err=h("p","dghint");i.placeholder="Message";bar.append(p,i,b);
+ const log=h("div","log"),bar=h("div","bar2"),i=h("input","aiin"),p=h("button","hb","📷"),mic=h("button","hb","🎤"),b=h("button","cta","Send"),err=h("p","dghint");i.placeholder="Message";bar.append(p,mic,i,b);
  const send=async o=>{try{await S.add(o);return 1}catch(e){err.textContent="Not sent. Try again."}};
- p.onclick=()=>pick(img=>img&&send({img}));const say=async()=>{const t=i.value.trim();if(!t)return;i.value="";if(!await send({text:t}))i.value=t};b.onclick=say;i.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)say()};
+ p.onclick=()=>pick(img=>img&&send({img}));mic.onclick=()=>voice(mic,a=>a&&send({audio:a}),err);const say=async()=>{const t=i.value.trim();if(!t)return;i.value="";if(!await send({text:t}))i.value=t};b.onclick=say;i.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)say()};
  sec.append(h("h2",null,"Just us two"),whoChip(),sharedNote(S),log,bar,err);
- VS.push(S.on(rows=>{log.textContent="";rows.filter(r=>r.by!=="cat"&&r.role!=="cat").forEach(r=>{const d=h("div","msg"+(r.by===meId()?" me":""),r.text||"");if(r.img){const im=h("img");im.src=r.img;d.append(im)}if(r.sticker)d.append(h("span","kst",KST[r.sticker]));d.append(h("small",null,nameOf(r.by)+", "+when(r.t)));if(r.by===meId())d.append(delBtn(S,r));log.append(d)});log.scrollTop=1e9}))};
+ VS.push(S.on(rows=>{log.textContent="";rows.filter(r=>r.by!=="cat"&&r.role!=="cat").forEach(r=>{const d=h("div","msg"+(r.by===meId()?" me":""),r.text||"");if(r.img){const im=h("img");im.src=r.img;d.append(im)}if(r.audio){const au=h("audio");au.controls=true;au.src=r.audio;d.append(au)}if(r.sticker)d.append(h("span","kst",KST[r.sticker]));d.append(h("small",null,nameOf(r.by)+", "+when(r.t)));if(r.by===meId())d.append(delBtn(S,r));log.append(d)});log.scrollTop=1e9}))};
 async function vDaily(sec){const S=await store("daily",200);if(!live(sec,"daily"))return;
  const f=h("div","mf"),t=h("textarea"),p=h("button","hb","Choose a photo"),c=h("button","cta","📷 Take an instant"),lv=h("button","cta","📸 Snap with filters"),pv=h("img","pv"),b=h("button","cta","Share my moment"),m=h("p","dghint"),list=h("div","days");let img="";t.placeholder="What are you doing right now?";
  pv.hidden=true;const got=x=>{img=x;pv.src=x||"";pv.hidden=!x;p.textContent=x?"Photo ready":"Photo too large, try another"};lv.onclick=()=>liveCam(got);p.onclick=()=>pick(got);c.onclick=()=>pick(got,1);
  b.onclick=async()=>{if(!t.value.trim()&&!img){m.textContent="Write a note or add a photo first.";return}try{await S.add({text:t.value.trim(),img});t.value="";img="";pv.hidden=true;p.textContent="Choose a photo";m.textContent="Shared."}catch(e){m.textContent="Couldn’t share. Try again."}};
- f.append(lv,c,p,pv,t,b,m);sec.append(h("h2",null,"Daily instants"),whoChip(),sharedNote(S),f,list);
+ const qk=h("div","dgrow");[["⚡ Flash",{cat:"Flash",cur:"Flash"}],["🔦 Flashlight",{light:"Flashlight"}],["🎞 Retro",{cat:"Retro",cur:"Kodak Gold"}],["✨ Pinterest",{cat:"Pinterest",cur:"Soft girl"}],["💎 Glam",{cat:"Glam",cur:"Glam"}]].forEach(([l,o])=>{const x=h("button","hb",l);x.onclick=()=>liveCam(got,o);qk.append(x)});f.append(lv,qk,c,p,pv,t,b,m);sec.append(h("h2",null,"Daily instants"),whoChip(),sharedNote(S),f,list);
  VS.push(S.on(rows=>{list.textContent="";[...rows].reverse().forEach(r=>{const c=h("div","tk");if(r.img){const im=h("img");im.src=r.img;c.append(im)}c.append(h("p",null,r.text||""),h("small",null,nameOf(r.by)+", "+when(r.t)),delBtn(S,r));list.append(c)})}))}
 const SR=sharedRoute;sharedRoute=v=>{SR(v);if(v==="daily"){const s=$("v-daily");s.textContent="";vDaily(s)}};
 const VG=vGallery;vGallery=sec=>{const c=h("div","cam");c.append(h("i"));const open=()=>{c.style.opacity=0;setTimeout(()=>c.remove(),500)};c.onclick=open;setTimeout(open,1600);document.body.append(c);return VG(sec)};
@@ -1573,7 +1573,16 @@ if(q&&"Notification" in window&&Notification.permission==="default"){const b=h("
 .lcam .row{display:flex;gap:8px;overflow-x:auto;max-width:100%;padding:2px;flex:none}.lcam .row button{flex:none;border:0;border-radius:99px;padding:8px 14px;font-weight:700;background:#fff2;color:#fff}.lcam .row .on{background:#fff;color:#7a2350}
 .lcam canvas{touch-action:none}.lcam .pn{width:100%;max-height:140px;overflow:auto;display:flex;flex-direction:column;gap:6px;align-items:center;flex:none}.lcam .pn[hidden]{display:none}.lcam .sl{display:flex;gap:8px;width:90%;font-size:.8rem}.lcam .sl input{flex:1}.lcam input{border-radius:99px;border:0;padding:8px 14px;width:80%;max-width:320px;flex:none}.shut{flex:none;width:66px;height:66px;border-radius:50%;border:5px solid #fff;background:#ff6f9f}.pv{width:96px;border-radius:12px;display:block;margin:6px 0}.pv[hidden]{display:none}</style>
 <script>
-window.liveCam=cb=>{
+window.voice=async(btn,cb,err)=>{
+ if(btn._r){btn._r.stop();return}
+ const fallback=()=>{const f=h("input");f.type="file";f.accept="audio/*";f.capture=true;f.onchange=()=>{const x=f.files[0];if(!x)return;if(x.size>130000){err.textContent="That recording is too long. Keep it under about a minute.";return}const r=new FileReader();r.onload=()=>cb(r.result);r.readAsDataURL(x)};f.click()};
+ if(!navigator.mediaDevices||!window.MediaRecorder){err.textContent="The microphone is blocked here, so your phone’s recorder opens instead.";fallback();return}
+ let tm;try{const st=await navigator.mediaDevices.getUserMedia({audio:true}),mt=["audio/webm;codecs=opus","audio/mp4","audio/webm"].find(t=>MediaRecorder.isTypeSupported(t)),ch=[],r=new MediaRecorder(st,{mimeType:mt,audioBitsPerSecond:16000});btn._r=r;r.ondataavailable=e=>ch.push(e.data);
+ r.onstop=()=>{st.getTracks().forEach(t=>t.stop());btn._r=null;btn.textContent="🎤";clearTimeout(tm);const rd=new FileReader();rd.onload=()=>{if(rd.result.length>180000)err.textContent="Too long. Keep it under a minute.";else cb(rd.result)};rd.readAsDataURL(new Blob(ch,{type:mt.split(";")[0]}))};
+ r.start();btn.textContent="⏹ Stop";tm=setTimeout(()=>r.state==="recording"&&r.stop(),55000)}catch(e){err.textContent="The microphone is blocked here, so your phone’s recorder opens instead.";fallback()}};
+</script>
+<script>
+window.liveCam=(cb,pre={})=>{
  let W=480,H=640,K=1.5;const box=h("div","lcam"),cv=h("canvas"),c=cv.getContext("2d"),v=h("video"),sm=h("canvas"),tmp=h("canvas"),top=h("div","row"),tabs=h("div","row"),row=h("div","row"),msg=h("p"),shut=h("button","shut");
  const setSize=(w,q,k)=>{W=w;H=q;K=k;cv.width=Math.round(w*k);cv.height=Math.round(q*k);tmp.width=w;tmp.height=q;cv.style.aspectRatio=w+"/"+q};
  const fit=(a,b,k)=>{const r=a/b,e=x=>Math.round(x/2)*2;r>=1?setSize(640,e(640/r),k):setSize(e(640*r),640,k)};setSize(480,640,1.5);
@@ -1693,7 +1702,42 @@ window.liveCam=cb=>{
  shut.className="cta";shut.textContent="✔ Use in instant";
  const x=h("button",null,"✕ Close"),fl=h("button",null,"🔄 Flip");x.onclick=close;fl.onclick=()=>{fac=fac==="user"?"environment":"user";start()};top.append(x,h("b",null,"Snap with filters"),fl);
  shut.onclick=()=>{if(!(el.videoWidth||el.naturalWidth))return;const t2=h("canvas");t2.width=W;t2.height=H;t2.getContext("2d").drawImage(cv,0,0,W,H);let d=t2.toDataURL("image/jpeg",.75);if(d.length>180000)d=t2.toDataURL("image/jpeg",.5);close();cb(d)};
- const act=h("div","row");act.append(sv,shut);box.append(top,cv,msg,pick2,tabsP,...pnl,act,out,file);document.body.append(box);chips();start();raf=requestAnimationFrame(loop)};
+ const act=h("div","row");act.append(sv,shut);box.append(top,cv,msg,pick2,tabsP,...pnl,act,out,file);document.body.append(box);chips();start();raf=requestAnimationFrame(loop);if(pre.cat&&F[pre.cat]){cat=pre.cat;cur=pre.cur&&F[pre.cat][pre.cur]?pre.cur:"Original";chips()}};
+</script>
+<style>
+#v-clock .big{font:700 3.4rem/1 Nunito,sans-serif;margin:6px 0}.clk{display:grid;gap:10px;margin:12px 0;padding:14px;border-radius:20px;background:#fff8;color:#3a2745}.clk .br{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.ring{position:fixed;inset:0;z-index:1100;background:linear-gradient(#2b1a4d,#7a2350);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;text-align:center}.ring h1{font:italic 600 2rem 'Playfair Display',serif}.ring .br{display:flex;gap:18px}
+</style>
+<script>
+(()=>{
+const tm=(d,z,sec,h24)=>new Intl.DateTimeFormat([],{hour:"2-digit",minute:"2-digit",second:sec?"2-digit":undefined,hour12:!h24,timeZone:z}).format(d);
+const CITY={"New York":"America/New_York","Los Angeles":"America/Los_Angeles","Toronto":"America/Toronto","London":"Europe/London","Paris":"Europe/Paris","Dubai":"Asia/Dubai","Mumbai":"Asia/Kolkata","Singapore":"Asia/Singapore","Tokyo":"Asia/Tokyo","Sydney":"Australia/Sydney"};
+let tEnd=0,tLeft=0,tRun=false,sw0=0,swAcc=0,swRun=false;
+const fmt=ms=>{const t=Math.max(0,Math.ceil(ms/1000)),m=t/60|0;return String(m).padStart(2,"0")+":"+String(t%60).padStart(2,"0")};
+setInterval(()=>{const n=Date.now();document.querySelectorAll("[data-clk]").forEach(e=>{const k=e.dataset.clk,H=!!ST.ui.h24;if(k==="now")e.textContent=tm(new Date(),undefined,1,H);else if(k==="date")e.textContent=new Date().toLocaleDateString([],{weekday:"long",day:"numeric",month:"long"});else if(k==="timer")e.textContent=fmt(tRun?tEnd-n:tLeft);else if(k==="sw")e.textContent=((swRun?swAcc+n-sw0:swAcc)/1000).toFixed(1)+"s";else if(k.startsWith("tz:"))e.textContent=tm(new Date(),k.slice(3),0,H)})},500);
+async function vClock(sec){const b=(l,f,c)=>{const x=h("button",c||"hb",l);x.onclick=f;return x};
+ const wc=ST.ui.wc||(ST.ui.wc=["Europe/London","America/New_York","Asia/Tokyo"]),box=h("div","clk"),now=h("div","big");now.dataset.clk="now";const date=h("div");date.dataset.clk="date";box.append(now,date,b("12 / 24 hour",()=>{ST.ui.h24=!ST.ui.h24;mark()}));
+ const wb=h("div","clk"),draw=()=>{wb.textContent="";wb.append(h("b",null,"World clock"));wc.forEach((z,i)=>{const r=h("div","br"),t=h("b");t.dataset.clk="tz:"+z;r.append(h("span",null,z.split("/").pop().replace(/_/g," ")),t,b("✕",()=>{wc.splice(i,1);mark();draw()}));wb.append(r)});
+  const sel=h("select");Object.entries(CITY).forEach(([n,z])=>{const o=h("option",null,n);o.value=z;sel.append(o)});const row=h("div","br");row.append(sel,b("Add city",()=>{if(!wc.includes(sel.value)){wc.push(sel.value);mark();draw()}},"cta"));wb.append(row)};draw();
+ const tb=h("div","clk"),timer=h("div","big");timer.dataset.clk="timer";const mi=h("input");mi.type="number";mi.min=1;mi.value=5;mi.style.width="70px";tLeft=tLeft||300000;tb.append(h("b",null,"Timer"),timer,b("Start",()=>{if(tRun)return;tLeft=tLeft||(+mi.value||5)*60000;tEnd=Date.now()+tLeft;tRun=true},"cta"),b("Pause",()=>{if(tRun){tLeft=tEnd-Date.now();tRun=false}}),b("Reset",()=>{tRun=false;tLeft=(+mi.value||5)*60000}));
+ const sb=h("div","clk"),sw=h("div","big");sw.dataset.clk="sw";sb.append(h("b",null,"Stopwatch"),sw,b("Start",()=>{if(!swRun){sw0=Date.now();swRun=true}},"cta"),b("Stop",()=>{if(swRun){swAcc+=Date.now()-sw0;swRun=false}}),b("Reset",()=>{swAcc=0;swRun=false}));
+ sec.append(h("h2",null,"Clock"),box,wb,tb,sb)}
+const SR=sharedRoute;sharedRoute=v=>{SR(v);if(v==="clock"){const s=$("v-clock");s.textContent="";vClock(s)}};
+if(!CONFIG.destinations.some(d=>d.href==="#clock"))CONFIG.destinations.push({title:"Clock",note:"Time, world clock, timer and our board.",href:"#clock"});
+
+async function vCalls(sec){const C=await store("calls",60),B=await store("callbook",200);if(!live(sec,"calls"))return;
+ const ring=h("button","cta","📞 Ring each other"),msg=h("p","dghint"),list=h("div"),book=h("div","clk"),q=h("input"),res=h("p"),nm=h("input"),no=h("input"),tg=h("select"),add=h("button","cta","Save contact");nm.placeholder="Name";no.placeholder="Number";q.placeholder="Look up a number";["Family","Friend","Work","Delivery","Spam"].forEach(t=>tg.append(h("option",null,t)));
+ ring.onclick=async()=>{try{await C.add({kind:"ring"});msg.textContent="Ringing… it shows on their phone while the app is open."}catch(e){msg.textContent="Couldn’t ring: "+((e&&e.message)||"try again")}};
+ add.onclick=async()=>{if(!no.value.trim())return;try{await B.add({name:nm.value.trim()||"Unknown",num:no.value.replace(/[^+\d]/g,""),tag:tg.value});nm.value=no.value=""}catch(e){msg.textContent="Couldn’t save."}};
+ q.oninput=()=>{const n=q.value.replace(/[^+\d]/g,""),r=n&&[...B.rows()].find(x=>x.num===n||(n.length>5&&x.num.endsWith(n)));res.textContent=!n?"":r?r.name+" · "+r.tag+(r.tag==="Spam"?" ⚠️ marked as spam":""):"Unknown number"};
+ sec.append(h("h2",null,"Calls"),whoChip(),sharedNote(C),h("p","dghint","Create a caller-ID book and ring the other person while the app is open."),ring,msg,h("h3",null,"Caller ID"),q,res,nm,no,tg,add,book,h("h3",null,"Recent rings"),list);
+ VS.push(B.on(rows=>{book.textContent="";[...rows].reverse().forEach(r=>{const d=h("div","br"),a=h("a",null,"📞 "+r.name+" · "+r.num+" · "+r.tag);a.href="tel:"+r.num;d.append(a,delBtn(B,r));book.append(d)})}));
+ VS.push(C.on(rows=>{list.textContent="";[...rows].reverse().slice(0,15).forEach(r=>list.append(h("p","dghint",nameOf(r.by)+" rang, "+new Date(r.t).toLocaleString([],{hour:"2-digit",minute:"2-digit",day:"numeric",month:"short"})+(r.ans?" · "+r.ans:""))))}))}
+const SR2=sharedRoute;sharedRoute=v=>{SR2(v);if(v==="calls"){const s=$("v-calls");s.textContent="";vCalls(s)}};
+if(!CONFIG.destinations.some(d=>d.href==="#calls"))CONFIG.destinations.push({title:"Calls",note:"Caller ID book and ring each other.",href:"#calls"});
+const seen=new Set();setTimeout(async()=>{const C=await store("calls",60);C.on(rows=>rows.forEach(r=>{if(r.kind!=="ring"||r.by===meId()||r.ans||seen.has(r.id)||Date.now()-r.t>25000)return;seen.add(r.id);
+ const o=h("div","ring"),br=h("div","br"),ok=h("button","cta","Answer"),no=h("button","cta","Decline");const end=a=>{o.remove();if(a)C.put(r.id,Object.assign({},r,{ans:a})).catch(()=>{})};
+ ok.onclick=()=>{end("Answered");location.hash="kitty"};no.onclick=()=>{end("Declined");store("kitty",250).then(S=>S.add({text:"Can’t talk right now 💗"})).catch(()=>{})};br.append(no,ok);o.append(h("h1",null,"💗 "+nameOf(r.by)+" is calling…"),h("p",null,"Our Little Universe"),br);document.body.append(o);setTimeout(()=>o.isConnected&&end("Missed"),25000)}))},2800);
+})();
 </script>
 <script>
 (()=>{
